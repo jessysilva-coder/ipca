@@ -344,15 +344,34 @@
 
   /* ── API ── */
   async function fetchIPCA() {
-    const url = 'https://servicodados.ibge.gov.br/api/v3/agregados/1737/periodos/-12/variaveis/2266?localidades=N1[all]';
+    // Busca 13 períodos: se a API retornar número-índice (ex.: ~7640),
+    // calculamos a variação mensal entre meses consecutivos.
+    // Se já retornar variação % (< 10), usamos diretamente os últimos 12.
+    const url = 'https://servicodados.ibge.gov.br/api/v3/agregados/1737/periodos/-13/variaveis/2266?localidades=N1[all]';
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) throw new Error(`Resposta HTTP ${res.status} da API do IBGE`);
     const json = await res.json();
-    /* parse the serie object → sorted array */
+
     const raw = json[0].resultados[0].series[0].serie;
-    return Object.entries(raw)
+    const entries = Object.entries(raw)
       .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([period, value]) => ({ period, value: parseFloat(value) }));
+      .map(([period, value]) => ({ period, value: parseFloat(value) }))
+      .filter(d => !isNaN(d.value));
+
+    // Detecção automática: número-índice tem valores >> 10
+    const sample = entries[entries.length - 1].value;
+    if (Math.abs(sample) > 10) {
+      // Valores são número-índice → calcular variação mensal: ((idx_t / idx_t-1) - 1) × 100
+      const variations = [];
+      for (let i = 1; i < entries.length; i++) {
+        const variation = ((entries[i].value / entries[i - 1].value) - 1) * 100;
+        variations.push({ period: entries[i].period, value: parseFloat(variation.toFixed(4)) });
+      }
+      return variations; // 12 variações mensais
+    }
+
+    // Já é variação % → devolver os últimos 12
+    return entries.slice(-12);
   }
 
   /* ── render ── */
@@ -366,7 +385,8 @@
     const latest   = data[data.length - 1];
     const prev     = data[data.length - 2];
     const delta    = latest.value - prev.value;
-    const accum    = data.reduce((s, d) => s + d.value, 0);
+    // Acumulado composto: ∏(1 + taxa_i/100) − 1  (fórmula oficial IBGE)
+    const accum    = (data.reduce((p, d) => p * (1 + d.value / 100), 1) - 1) * 100;
     const peak     = data.reduce((m, d) => d.value > m.value ? d : m);
     const maxAbs   = Math.max(...data.map(d => Math.abs(d.value)));
 
