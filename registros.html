@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistema de CC-e · Escola Karen Abecia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.3/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1216;
+    --surface: #171b21;
+    --surface-2: #1e232b;
+    --border: #2a303a;
+    --text: #e8ecf1;
+    --text-dim: #8b94a3;
+    --accent: #00e7ec;
+    --accent-dim: rgba(0,231,236,0.12);
+    --success: #3ddc97;
+    --success-dim: rgba(61,220,151,0.12);
+    --danger: #ff6b6b;
+    --danger-dim: rgba(255,107,107,0.12);
+    --warn: #ffb84d;
+    --warn-dim: rgba(255,184,77,0.12);
+    --radius: 10px;
+    --sidebar-w: 220px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Manrope', sans-serif; min-height: 100vh; }
+
+  .layout { display: flex; min-height: 100vh; }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar {
+    width: var(--sidebar-w); flex-shrink: 0; background: var(--surface);
+    border-right: 1px solid var(--border); padding: 22px 16px; position: sticky; top: 0; height: 100vh;
+  }
+  .sidebar .brand { display: flex; align-items: center; gap: 8px; padding: 0 8px 22px; }
+  .sidebar .brand .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+  .sidebar .brand span { font-weight: 800; font-size: 15px; letter-spacing: -0.01em; }
+  .sidebar .brand small { display: block; color: var(--text-dim); font-size: 10.5px; font-weight: 500; }
+
+  .navitem {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px;
+    color: var(--text-dim); font-size: 13.5px; font-weight: 600; cursor: pointer; margin-bottom: 4px;
+    transition: background .12s, color .12s;
+  }
+  .navitem:hover { background: var(--surface-2); color: var(--text); }
+  .navitem.active { background: var(--accent-dim); color: var(--accent); }
+  .navitem .ico { width: 18px; text-align: center; }
+
+  .sidebar .foot { position: absolute; bottom: 22px; left: 16px; right: 16px; font-size: 11px; color: var(--text-dim); padding: 0 8px; }
+
+  /* ---------- Main content ---------- */
+  .main { flex: 1; min-width: 0; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 28px 80px; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  header.top { margin-bottom: 24px; }
+  header.top h1 { font-size: 20px; font-weight: 800; margin: 0; letter-spacing: -0.01em; }
+  header.top h1 span { color: var(--accent); }
+  header.top p { margin: 4px 0 0; color: var(--text-dim); font-size: 13px; }
+
+  .hidden { display: none !important; }
+
+  /* ---------- Extrator ---------- */
+  .config-hint {
+    font-size: 12px; color: var(--warn); background: var(--warn-dim);
+    border: 1px solid rgba(255,184,77,0.3); border-radius: 8px; padding: 10px 14px; margin-bottom: 18px;
+  }
+  .dropzone {
+    border: 2px dashed var(--border); border-radius: var(--radius); padding: 40px 24px; text-align: center;
+    cursor: pointer; background: var(--surface); transition: border-color .15s, background .15s;
+  }
+  .dropzone.dragover { border-color: var(--accent); background: var(--accent-dim); }
+  .dropzone svg { opacity: 0.6; margin-bottom: 10px; }
+  .dropzone strong { color: var(--accent); }
+  .dropzone small { display:block; margin-top:6px; color: var(--text-dim); font-size: 12px; }
+  input[type="file"] { display: none; }
+
+  .status-bar { display:flex; align-items:center; gap: 10px; margin: 18px 0 8px; font-size: 13px; color: var(--text-dim); }
+  .status-bar .pulse-dot { width:6px; height:6px; border-radius:50%; background: var(--accent); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+
+  .table-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-top: 20px; }
+  .table-toolbar { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+  .table-toolbar .left { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-dim); }
+  .table-toolbar label { display:flex; align-items:center; gap:6px; cursor:pointer; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { text-align: left; padding: 10px 12px; color: var(--text-dim); font-weight: 600; text-transform: uppercase; font-size: 10.5px; letter-spacing: .04em; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  tbody td { padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr.registrado { opacity: .55; }
+  tbody tr.duplicado td { background: var(--warn-dim); }
+
+  td input.cell-input { width: 100%; background: transparent; border: 1px solid transparent; color: var(--text); font-family: inherit; font-size: 13px; padding: 5px 6px; border-radius: 6px; }
+  td input.cell-input:focus { border-color: var(--accent); background: var(--surface-2); outline: none; }
+  td input.cell-input.empty { border-color: var(--danger); background: var(--danger-dim); }
+  .mono { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; }
+  .file-name { color: var(--text-dim); font-size: 11.5px; max-width: 140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; }
+
+  .badge { display:inline-flex; align-items:center; gap:5px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .badge.ok { background: var(--success-dim); color: var(--success); }
+  .badge.pendente { background: var(--surface-2); color: var(--text-dim); }
+  .badge.erro { background: var(--danger-dim); color: var(--danger); }
+  .badge.dup { background: var(--warn-dim); color: var(--warn); }
+
+  .icon-btn { background: none; border: none; color: var(--text-dim); cursor: pointer; padding: 4px; border-radius: 6px; }
+  .icon-btn:hover { color: var(--danger); background: var(--danger-dim); }
+
+  .actions-bottom { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; flex-wrap: wrap; gap: 12px; }
+  .count-info { font-size: 13px; color: var(--text-dim); }
+  .count-info strong { color: var(--text); }
+
+  button.primary { background: var(--accent); color: #06181a; border: none; font-weight: 700; padding: 12px 22px; border-radius: 8px; font-size: 14px; cursor: pointer; transition: transform .1s, box-shadow .15s; }
+  button.primary:hover { box-shadow: 0 0 0 4px var(--accent-dim); }
+  button.primary:active { transform: scale(0.98); }
+  button.primary:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+
+  .toast { position: fixed; bottom: 24px; right: 24px; padding: 14px 18px; border-radius: 10px; font-size: 13px; font-weight: 600; max-width: 340px; box-shadow: 0 8px 24px rgba(0,0,0,.4); animation: slidein .2s ease-out; z-index: 50; }
+  .toast.success { background: var(--success); color: #06251a; }
+  .toast.error { background: var(--danger); color: #2a0808; }
+  @keyframes slidein { from { transform: translateY(10px); opacity:0; } to { transform: translateY(0); opacity:1; } }
+
+  /* ---------- Dashboard ---------- */
+  .filters { display: flex; align-items: end; gap: 14px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 24px; }
+  .filters .field { display: flex; flex-direction: column; gap: 5px; }
+  .filters label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .03em; }
+  .filters input, .filters select { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); padding: 8px 10px; border-radius: 7px; font-family: inherit; font-size: 13px; }
+  .filters button { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(0,231,236,0.3); padding: 8px 16px; border-radius: 7px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .filters button.ghost { background: none; color: var(--text-dim); border-color: var(--border); }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); gap: 14px; margin-bottom: 24px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; }
+  .kpi .label { font-size: 11.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+  .kpi .value { font-size: 26px; font-weight: 800; }
+  .kpi .value.accent { color: var(--accent); }
+  .kpi .sub { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+
+  .panels { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; margin-bottom: 18px; }
+  @media (max-width: 860px) { .panels { grid-template-columns: 1fr; } }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; }
+  .panel h2 { font-size: 14px; font-weight: 700; margin: 0 0 14px; }
+  .panel .chart-holder { position: relative; height: 280px; }
+
+  .bar-mini { height: 5px; border-radius: 3px; background: var(--accent); margin-top: 4px; }
+  .bar-track { background: var(--surface-2); border-radius: 3px; overflow: hidden; }
+  .pill { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-dim); }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-dim); }
+  .empty-state .pulse-dot { width:8px; height:8px; border-radius:50%; background: var(--accent); display:inline-block; margin-right:8px; animation: pulse 1s infinite; }
+
+  @media (max-width: 720px) {
+    .layout { flex-direction: column; }
+    .sidebar { width: 100%; height: auto; position: relative; display: flex; align-items: center; gap: 10px; padding: 14px 16px; }
+    .sidebar .brand { padding: 0; margin-right: 10px; }
+    .sidebar .foot { display: none; }
+    .navitem { margin-bottom: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <nav class="sidebar">
+    <div class="brand">
+      <div class="dot"></div>
+      <div>
+        <span>Sistema CC-e</span>
+        <small>Escola Karen Abecia</small>
+      </div>
+    </div>
+
+    <div class="navitem active" data-view="extrator">
+      <span class="ico">📥</span> Extrator
+    </div>
+    <div class="navitem" data-view="dashboard">
+      <span class="ico">📊</span> Dashboard
+    </div>
+
+    <div class="foot">Cartas de Correção Eletrônica (CC-e)</div>
+  </nav>
+
+  <main class="main">
+    <div class="wrap">
+
+      <!-- ==================== VIEW: EXTRATOR ==================== -->
+      <section id="view-extrator" class="view active">
+        <header class="top">
+          <h1>Extrator de <span>CC-e</span></h1>
+          <p>Selecione várias Cartas de Correção Eletrônica em PDF, valide os dados extraídos e registre na base.</p>
+        </header>
+
+        <div id="configHint" class="config-hint hidden">
+          ⚠️ Configure a URL do seu Web App do Apps Script na constante <code>GAS_URL</code>, no início do &lt;script&gt; deste arquivo, antes de registrar dados.
+        </div>
+
+        <div class="dropzone" id="dropzone">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 16V4M12 4L7 9M12 4l5 5"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>
+          <div><strong>Clique para selecionar</strong> ou arraste os PDFs aqui</div>
+          <small>Aceita múltiplos arquivos · CC-e em PDF</small>
+          <input type="file" id="fileInput" accept="application/pdf" multiple>
+        </div>
+
+        <div class="status-bar hidden" id="statusBar">
+          <div class="pulse-dot"></div>
+          <span id="statusText">Processando arquivos...</span>
+        </div>
+
+        <div class="table-card hidden" id="tableCard">
+          <div class="table-toolbar">
+            <div class="left">
+              <label><input type="checkbox" id="selectAll" checked> Selecionar todos</label>
+              <span id="rowCount">0 cartas carregadas</span>
+            </div>
+            <button class="icon-btn" id="clearAll" title="Limpar tudo">Limpar tudo</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th></th><th>Arquivo</th><th>Data Emissão</th><th>Nº da Nota</th><th>Série</th>
+                  <th>Motivo</th><th>Destinatário</th><th>Chave de Acesso</th><th>Status</th><th></th>
+                </tr>
+              </thead>
+              <tbody id="tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="actions-bottom hidden" id="actionsBottom">
+          <div class="count-info"><strong id="selectedCount">0</strong> carta(s) selecionada(s) para registro</div>
+          <button class="primary" id="registrarBtn">Registrar na base ✓</button>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW: DASHBOARD ==================== -->
+      <section id="view-dashboard" class="view">
+        <header class="top">
+          <h1>Dashboard de <span>Motivos</span></h1>
+          <p>Análise dos motivos de correção mais frequentes nas CC-e registradas.</p>
+        </header>
+
+        <div class="filters">
+          <div class="field"><label>Emissão de</label><input type="date" id="filtroDe"></div>
+          <div class="field"><label>Emissão até</label><input type="date" id="filtroAte"></div>
+          <div class="field"><label>Destinatário</label><select id="filtroDestinatario"><option value="">Todos</option></select></div>
+          <button id="aplicarFiltro">Aplicar</button>
+          <button class="ghost" id="limparFiltro">Limpar</button>
+          <div style="flex:1"></div>
+          <button class="ghost" id="atualizarBtn">↻ Atualizar dados</button>
+        </div>
+
+        <div id="loadingState" class="empty-state">
+          <span class="pulse-dot"></span> Carregando registros da planilha...
+        </div>
+        <div id="emptyState" class="empty-state hidden">
+          Nenhum registro encontrado na aba <strong>CCe_Registros</strong> ainda.<br>
+          Registre algumas cartas pelo extrator para ver as análises aqui.
+        </div>
+
+        <div id="dashboardContent" class="hidden">
+          <div class="kpi-grid">
+            <div class="kpi"><div class="label">Total de CC-e</div><div class="value" id="kpiTotal">0</div><div class="sub" id="kpiPeriodo">—</div></div>
+            <div class="kpi"><div class="label">Motivo mais frequente</div><div class="value accent" id="kpiMotivoTop">—</div><div class="sub" id="kpiMotivoTopSub">—</div></div>
+            <div class="kpi"><div class="label">Motivos distintos</div><div class="value" id="kpiMotivosDistintos">0</div><div class="sub">tipos de retificação diferentes</div></div>
+            <div class="kpi"><div class="label">Destinatário mais afetado</div><div class="value" id="kpiDestTop" style="font-size:16px;">—</div><div class="sub" id="kpiDestTopSub">—</div></div>
+          </div>
+
+          <div class="panels">
+            <div class="panel"><h2>Ranking de motivos</h2><div class="chart-holder"><canvas id="chartMotivos"></canvas></div></div>
+            <div class="panel"><h2>Evolução mensal — top 5 motivos</h2><div class="chart-holder"><canvas id="chartEvolucao"></canvas></div></div>
+          </div>
+
+          <div class="panel">
+            <h2>Detalhamento por motivo</h2>
+            <table>
+              <thead><tr><th>Motivo</th><th>Qtd</th><th>% do total</th><th>Distribuição</th><th>Destinatários mais afetados</th></tr></thead>
+              <tbody id="tabelaMotivos"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<script>
+// ====== CONFIGURAÇÃO ======
+const GAS_URL = "https://script.google.com/macros/s/AKfycbw7lwaWIA1CGdwL8iOd9C1GBw7Y9jfBT_FYvacq8Q4VXnq4tDCN_8ObLn3twjxt19q_/exec";
+// ===========================
+
+/* ============ NAVEGAÇÃO ============ */
+document.querySelectorAll('.navitem').forEach(item => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.navitem').forEach(i => i.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    item.classList.add('active');
+    document.getElementById('view-' + item.dataset.view).classList.add('active');
+    if (item.dataset.view === 'dashboard') carregarDadosDashboard();
+  });
+});
+
+/* ============ JSONP compartilhado ============ */
+function jsonpRequest(params) {
+  return new Promise((resolve, reject) => {
+    const callbackName = 'cceCb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+    const timeoutId = setTimeout(() => { cleanup(); reject(new Error('Tempo esgotado ao contatar o Apps Script.')); }, 20000);
+    function cleanup() {
+      clearTimeout(timeoutId);
+      delete window[callbackName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+    }
+    window[callbackName] = (data) => { cleanup(); resolve(data); };
+    const query = new URLSearchParams({ ...params, callback: callbackName }).toString();
+    const script = document.createElement('script');
+    script.src = `${GAS_URL}?${query}`;
+    script.onerror = () => { cleanup(); reject(new Error('Não foi possível carregar o Apps Script. Confira a implantação.')); };
+    document.body.appendChild(script);
+  });
+}
+
+function mostrarToast(msg, tipo) {
+  const t = document.createElement('div');
+  t.className = `toast ${tipo}`;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 5000);
+}
+
+/* ============================================================
+   EXTRATOR
+   ============================================================ */
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+let linhas = [];
+let seq = 0;
+
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const statusBar = document.getElementById('statusBar');
+const statusText = document.getElementById('statusText');
+const tableCard = document.getElementById('tableCard');
+const tbody = document.getElementById('tbody');
+const rowCount = document.getElementById('rowCount');
+const actionsBottom = document.getElementById('actionsBottom');
+const selectedCountEl = document.getElementById('selectedCount');
+const selectAll = document.getElementById('selectAll');
+
+if (GAS_URL.includes('COLE_AQUI')) document.getElementById('configHint').classList.remove('hidden');
+
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+dropzone.addEventListener('drop', e => { e.preventDefault(); dropzone.classList.remove('dragover'); handleFiles(e.dataTransfer.files); });
+fileInput.addEventListener('change', e => handleFiles(e.target.files));
+document.getElementById('clearAll').addEventListener('click', () => { linhas = []; renderTable(); });
+
+async function handleFiles(fileList) {
+  const files = Array.from(fileList).filter(f => f.type === 'application/pdf');
+  if (!files.length) return;
+  statusBar.classList.remove('hidden');
+  for (const file of files) {
+    statusText.textContent = `Lendo ${file.name}...`;
+    try {
+      linhas.push(await extrairDadosPDF(file));
+    } catch (err) {
+      linhas.push({ id: ++seq, arquivo: file.name, dataEmissao: '', numeroNota: '', serie: '', motivo: '', destinatario: '', chaveAcesso: '', status: 'erro', selecionada: true });
+    }
+    renderTable();
+  }
+  statusBar.classList.add('hidden');
+  fileInput.value = '';
+}
+
+async function extrairDadosPDF(file) {
+  const arrayBuffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  let todasLinhas = [];
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const page = await pdf.getPage(p);
+    const content = await page.getTextContent();
+    todasLinhas = todasLinhas.concat(agruparLinhas(content.items));
+  }
+  return parseTexto(todasLinhas.join('\n'), file.name);
+}
+
+function agruparLinhas(items) {
+  const grupos = {};
+  items.forEach(item => {
+    const yKey = Math.round(item.transform[5] / 3) * 3;
+    if (!grupos[yKey]) grupos[yKey] = [];
+    grupos[yKey].push(item);
+  });
+  const ys = Object.keys(grupos).map(Number).sort((a, b) => b - a);
+  return ys.map(y => grupos[y].sort((a, b) => a.transform[4] - b.transform[4]).map(i => i.str).join(' '))
+    .map(l => l.replace(/\s+/g, ' ').trim()).filter(l => l.length > 0);
+}
+
+function tituloCase(str) {
+  const minusculas = ['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'a', 'o'];
+  return str.toLowerCase().split(' ').map((w, i) => (i > 0 && minusculas.includes(w)) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+
+function parseTexto(texto, nomeArquivo) {
+  const get = (regex) => { const m = texto.match(regex); return m ? m[1].trim() : ''; };
+  const dataEmissao = get(/Emiss[ãa]o em (\d{2}\.\d{2}\.\d{4})/i);
+  const refMatch = texto.match(/Refer[êe]ncia a NF-e\s+(\d+)\s*S[ée]rie\s*(\d+)/i);
+  const numeroNota = refMatch ? refMatch[1] : '';
+  const serie = refMatch ? refMatch[2] : '';
+  const motivoRaw = get(/CONSIDERAR\s+([^:\n]+):/i);
+  const motivo = motivoRaw ? tituloCase(motivoRaw) : '';
+  const chaveAcesso = get(/CHAVE DE ACESSO:?\s*([0-9]{20,50})/i);
+  const destinatario = get(/Destinat[áa]rio:?\s*\n([^\n]+)/i);
+  const status = (dataEmissao && numeroNota && chaveAcesso) ? 'pendente' : 'incompleto';
+  return { id: ++seq, arquivo: nomeArquivo, dataEmissao, numeroNota, serie, motivo, destinatario, chaveAcesso, status, selecionada: true };
+}
+
+function renderTable() {
+  if (!linhas.length) { tableCard.classList.add('hidden'); actionsBottom.classList.add('hidden'); return; }
+  tableCard.classList.remove('hidden'); actionsBottom.classList.remove('hidden');
+  rowCount.textContent = `${linhas.length} carta(s) carregada(s)`;
+  tbody.innerHTML = '';
+  linhas.forEach(l => {
+    const tr = document.createElement('tr');
+    if (l.status === 'registrado') tr.classList.add('registrado');
+    if (l.status === 'duplicado') tr.classList.add('duplicado');
+    tr.innerHTML = `
+      <td><input type="checkbox" data-id="${l.id}" class="rowCheck" ${l.selecionada ? 'checked' : ''} ${l.status === 'registrado' ? 'disabled' : ''}></td>
+      <td><span class="file-name" title="${l.arquivo}">${l.arquivo}</span></td>
+      <td>${campoEditavel(l, 'dataEmissao')}</td>
+      <td class="mono">${campoEditavel(l, 'numeroNota')}</td>
+      <td class="mono">${campoEditavel(l, 'serie')}</td>
+      <td>${campoEditavel(l, 'motivo')}</td>
+      <td>${campoEditavel(l, 'destinatario')}</td>
+      <td class="mono">${campoEditavel(l, 'chaveAcesso')}</td>
+      <td>${badge(l.status)}</td>
+      <td><button class="icon-btn" data-remove="${l.id}" title="Remover">✕</button></td>`;
+    tbody.appendChild(tr);
+  });
+  tbody.querySelectorAll('input.cell-input').forEach(inp => {
+    inp.addEventListener('input', e => {
+      const linha = linhas.find(l => l.id == e.target.dataset.id);
+      linha[e.target.dataset.field] = e.target.value;
+      if (linha.dataEmissao && linha.numeroNota && linha.chaveAcesso && linha.status === 'incompleto') linha.status = 'pendente';
+    });
+  });
+  tbody.querySelectorAll('.rowCheck').forEach(chk => {
+    chk.addEventListener('change', e => {
+      linhas.find(l => l.id == e.target.dataset.id).selecionada = e.target.checked;
+      updateSelectedCount();
+    });
+  });
+  tbody.querySelectorAll('[data-remove]').forEach(btn => {
+    btn.addEventListener('click', e => { linhas = linhas.filter(l => l.id != e.target.dataset.remove); renderTable(); });
+  });
+  updateSelectedCount();
+}
+
+function campoEditavel(l, campo) {
+  const vazio = !l[campo] && (campo === 'dataEmissao' || campo === 'numeroNota' || campo === 'chaveAcesso');
+  const disabled = l.status === 'registrado' ? 'disabled' : '';
+  return `<input type="text" class="cell-input ${vazio ? 'empty' : ''}" data-id="${l.id}" data-field="${campo}" value="${(l[campo] || '').replace(/"/g,'&quot;')}" ${disabled}>`;
+}
+
+function badge(status) {
+  const map = { pendente: ['pendente', 'Pendente'], incompleto: ['erro', 'Incompleto'], erro: ['erro', 'Falha na leitura'], registrado: ['ok', 'Registrado ✓'], duplicado: ['dup', 'Duplicado'] };
+  const [cls, label] = map[status] || ['pendente', status];
+  return `<span class="badge ${cls}">${label}</span>`;
+}
+
+function updateSelectedCount() {
+  selectedCountEl.textContent = linhas.filter(l => l.selecionada && l.status !== 'registrado').length;
+}
+
+selectAll.addEventListener('change', e => { linhas.forEach(l => { if (l.status !== 'registrado') l.selecionada = e.target.checked; }); renderTable(); });
+document.getElementById('registrarBtn').addEventListener('click', registrar);
+
+async function registrar() {
+  if (GAS_URL.includes('COLE_AQUI')) { mostrarToast('Configure a GAS_URL no início do script antes de registrar.', 'error'); return; }
+  const selecionadas = linhas.filter(l => l.selecionada && l.status !== 'registrado');
+  if (!selecionadas.length) { mostrarToast('Nenhuma carta selecionada.', 'error'); return; }
+  const incompletas = selecionadas.filter(l => !l.dataEmissao || !l.numeroNota || !l.chaveAcesso);
+  if (incompletas.length) { mostrarToast(`${incompletas.length} carta(s) com campos obrigatórios vazios. Corrija antes de registrar.`, 'error'); return; }
+
+  const btn = document.getElementById('registrarBtn');
+  btn.disabled = true;
+  let sucesso = 0, duplicadas = 0, falhas = 0;
+
+  for (let i = 0; i < selecionadas.length; i++) {
+    const linha = selecionadas[i];
+    btn.textContent = `Registrando ${i + 1}/${selecionadas.length}...`;
+    try {
+      const resultado = await jsonpRequest({ action: 'registrar', payload: JSON.stringify(linha) });
+      if (resultado.success && resultado.duplicado) { linha.status = 'duplicado'; duplicadas++; }
+      else if (resultado.success) { linha.status = 'registrado'; sucesso++; }
+      else { linha.status = 'pendente'; falhas++; mostrarToast(`Erro em "${linha.arquivo}": ${resultado.error || 'erro desconhecido'}`, 'error'); }
+    } catch (err) {
+      linha.status = 'pendente'; falhas++;
+      mostrarToast(`Falha de conexão em "${linha.arquivo}": ${err.message}`, 'error');
+    }
+    renderTable();
+  }
+
+  if (sucesso || duplicadas) {
+    mostrarToast(`${sucesso} carta(s) registrada(s).${duplicadas ? ' ' + duplicadas + ' duplicada(s) ignorada(s).' : ''}${falhas ? ' ' + falhas + ' com erro.' : ''}`, falhas ? 'error' : 'success');
+  }
+  btn.disabled = false;
+  btn.textContent = 'Registrar na base ✓';
+  renderTable();
+}
+
+/* ============================================================
+   DASHBOARD
+   ============================================================ */
+let registros = [];
+let charts = {};
+let dashboardCarregado = false;
+
+function parseDataBR(str) {
+  if (!str) return null;
+  const m = String(str).match(/(\d{2})\.(\d{2})\.(\d{4})/);
+  return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null;
+}
+
+async function carregarDadosDashboard(forcar) {
+  if (dashboardCarregado && !forcar) return;
+
+  document.getElementById('loadingState').classList.remove('hidden');
+  document.getElementById('emptyState').classList.add('hidden');
+  document.getElementById('dashboardContent').classList.add('hidden');
+
+  try {
+    const resp = await jsonpRequest({ action: 'listar' });
+    if (!resp.success) throw new Error(resp.error || 'Erro desconhecido');
+    registros = resp.registros || [];
+    dashboardCarregado = true;
+  } catch (err) {
+    document.getElementById('loadingState').innerHTML = `Erro ao carregar dados: ${err.message}`;
+    return;
+  }
+
+  document.getElementById('loadingState').classList.add('hidden');
+  if (!registros.length) { document.getElementById('emptyState').classList.remove('hidden'); return; }
+
+  popularFiltroDestinatarios();
+  aplicarFiltroERenderizar();
+  document.getElementById('dashboardContent').classList.remove('hidden');
+}
+
+function popularFiltroDestinatarios() {
+  const select = document.getElementById('filtroDestinatario');
+  const nomes = [...new Set(registros.map(r => r.destinatario).filter(Boolean))].sort();
+  select.innerHTML = '<option value="">Todos</option>' + nomes.map(n => `<option value="${n}">${n}</option>`).join('');
+}
+
+function filtrarRegistros() {
+  const de = document.getElementById('filtroDe').value ? new Date(document.getElementById('filtroDe').value) : null;
+  const ate = document.getElementById('filtroAte').value ? new Date(document.getElementById('filtroAte').value) : null;
+  const dest = document.getElementById('filtroDestinatario').value;
+  return registros.filter(r => {
+    const d = parseDataBR(r.dataEmissao);
+    if (de && d && d < de) return false;
+    if (ate && d && d > ate) return false;
+    if (dest && r.destinatario !== dest) return false;
+    return true;
+  });
+}
+
+function aplicarFiltroERenderizar() {
+  const dados = filtrarRegistros();
+  renderKPIs(dados);
+  renderChartMotivos(dados);
+  renderChartEvolucao(dados);
+  renderTabelaMotivos(dados);
+}
+
+document.getElementById('aplicarFiltro').addEventListener('click', aplicarFiltroERenderizar);
+document.getElementById('limparFiltro').addEventListener('click', () => {
+  document.getElementById('filtroDe').value = '';
+  document.getElementById('filtroAte').value = '';
+  document.getElementById('filtroDestinatario').value = '';
+  aplicarFiltroERenderizar();
+});
+document.getElementById('atualizarBtn').addEventListener('click', () => carregarDadosDashboard(true));
+
+function contarPor(dados, campo) {
+  const mapa = {};
+  dados.forEach(r => { const chave = r[campo] || '(vazio)'; mapa[chave] = (mapa[chave] || 0) + 1; });
+  return mapa;
+}
+
+function renderKPIs(dados) {
+  document.getElementById('kpiTotal').textContent = dados.length;
+  const datas = dados.map(r => parseDataBR(r.dataEmissao)).filter(Boolean).sort((a, b) => a - b);
+  document.getElementById('kpiPeriodo').textContent = datas.length
+    ? `${datas[0].toLocaleDateString('pt-BR')} — ${datas[datas.length - 1].toLocaleDateString('pt-BR')}` : '—';
+
+  const motivosOrdenados = Object.entries(contarPor(dados, 'motivo')).sort((a, b) => b[1] - a[1]);
+  if (motivosOrdenados.length) {
+    const [topMotivo, topQtd] = motivosOrdenados[0];
+    document.getElementById('kpiMotivoTop').textContent = topMotivo;
+    document.getElementById('kpiMotivoTopSub').textContent = `${topQtd} ocorrência(s) · ${((topQtd / dados.length) * 100).toFixed(1)}% do total`;
+  } else {
+    document.getElementById('kpiMotivoTop').textContent = '—';
+    document.getElementById('kpiMotivoTopSub').textContent = '—';
+  }
+  document.getElementById('kpiMotivosDistintos').textContent = motivosOrdenados.length;
+
+  const destOrdenados = Object.entries(contarPor(dados, 'destinatario')).sort((a, b) => b[1] - a[1]);
+  if (destOrdenados.length) {
+    const [topDest, topDestQtd] = destOrdenados[0];
+    document.getElementById('kpiDestTop').textContent = topDest;
+    document.getElementById('kpiDestTopSub').textContent = `${topDestQtd} correção(ões) recebida(s)`;
+  } else {
+    document.getElementById('kpiDestTop').textContent = '—';
+    document.getElementById('kpiDestTopSub').textContent = '—';
+  }
+}
+
+function renderChartMotivos(dados) {
+  const entradas = Object.entries(contarPor(dados, 'motivo')).sort((a, b) => b[1] - a[1]);
+  if (charts.motivos) charts.motivos.destroy();
+  charts.motivos = new Chart(document.getElementById('chartMotivos'), {
+    type: 'bar',
+    data: { labels: entradas.map(e => e[0]), datasets: [{ data: entradas.map(e => e[1]), backgroundColor: '#00e7ec', borderRadius: 5, maxBarThickness: 26 }] },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: '#2a303a' }, ticks: { color: '#8b94a3', precision: 0 } },
+        y: { grid: { display: false }, ticks: { color: '#e8ecf1', font: { size: 11 } } }
+      }
+    }
+  });
+}
+
+function renderChartEvolucao(dados) {
+  const top5 = Object.entries(contarPor(dados, 'motivo')).sort((a, b) => b[1] - a[1]).slice(0, 5).map(e => e[0]);
+  const meses = [...new Set(dados.map(r => { const d = parseDataBR(r.dataEmissao); return d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` : null; }).filter(Boolean))].sort();
+  const cores = ['#00e7ec', '#3ddc97', '#ffb84d', '#ff6b6b', '#8b94a3'];
+  const datasets = top5.map((motivo, i) => ({
+    label: motivo,
+    data: meses.map(mes => dados.filter(r => {
+      const d = parseDataBR(r.dataEmissao);
+      const mKey = d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` : null;
+      return mKey === mes && r.motivo === motivo;
+    }).length),
+    borderColor: cores[i], backgroundColor: cores[i], tension: 0.3, fill: false, pointRadius: 3
+  }));
+  if (charts.evolucao) charts.evolucao.destroy();
+  charts.evolucao = new Chart(document.getElementById('chartEvolucao'), {
+    type: 'line',
+    data: { labels: meses, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { color: '#e8ecf1', font: { size: 10 }, boxWidth: 10 } } },
+      scales: {
+        x: { grid: { color: '#2a303a' }, ticks: { color: '#8b94a3', font: { size: 10 } } },
+        y: { grid: { color: '#2a303a' }, ticks: { color: '#8b94a3', precision: 0 } }
+      }
+    }
+  });
+}
+
+function renderTabelaMotivos(dados) {
+  const porMotivo = {};
+  dados.forEach(r => {
+    const m = r.motivo || '(vazio)';
+    if (!porMotivo[m]) porMotivo[m] = { total: 0, destinatarios: {} };
+    porMotivo[m].total++;
+    const d = r.destinatario || '(vazio)';
+    porMotivo[m].destinatarios[d] = (porMotivo[m].destinatarios[d] || 0) + 1;
+  });
+  const entradas = Object.entries(porMotivo).sort((a, b) => b[1].total - a[1].total);
+  const maxTotal = entradas.length ? entradas[0][1].total : 1;
+  document.getElementById('tabelaMotivos').innerHTML = entradas.map(([motivo, info]) => {
+    const pct = ((info.total / dados.length) * 100).toFixed(1);
+    const topDest = Object.entries(info.destinatarios).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([nome, qtd]) => `${nome} (${qtd})`).join(', ');
+    const largura = Math.max(4, (info.total / maxTotal) * 100);
+    return `<tr>
+      <td>${motivo}</td><td class="pill">${info.total}</td><td class="pill">${pct}%</td>
+      <td style="min-width:120px;"><div class="bar-track"><div class="bar-mini" style="width:${largura}%"></div></div></td>
+      <td>${topDest}</td></tr>`;
+  }).join('');
+}
+</script>
+</body>
+</html>
